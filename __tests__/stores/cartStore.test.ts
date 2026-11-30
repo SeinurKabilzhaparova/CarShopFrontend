@@ -1,5 +1,5 @@
 import type { Car } from '@/lib/cars'
-import { useCartStore } from '@/store/cartStore'
+import { getCartTotals, useCartStore } from '@/store/cartStore'
 import {act} from '@testing-library/react'
 
 const testCar :Car = {
@@ -28,7 +28,7 @@ describe('cartStore-initial state', ()=>{
 		expect(useCartStore.getState().items).toHaveLength(0)
 	})
 	it('1test-totalPrice 0',()=>{
-		expect(useCartStore.getState().totalPrice).toBe(0)
+		expect(getCartTotals(useCartStore.getState().items).size).toBe(0)
 	})
 })
 
@@ -85,12 +85,22 @@ describe('isInCart', () => {
 	})
 })
 
-describe('totalPrice', () => {
-	it('returns total price of all cars', () => {
-		useCartStore.getState().addToCart(testCar)
-		useCartStore.getState().addToCart(testCar2)
-		const {items} = useCartStore.getState()
-		const total = items.reduce((sum, item)=>sum+item.price,0)
-		expect(total).toBe(240000)
+describe('cart totals', () => {
+	it('uses the current saved items after adding and removing cars', () => {
+		const { addToCart, removeFromCart } = useCartStore.getState()
+		addToCart(testCar)
+		addToCart(testCar2)
+		expect(getCartTotals(useCartStore.getState().items).get('USD')).toBe(240000)
+
+		removeFromCart(testCar.id)
+		expect(getCartTotals(useCartStore.getState().items).get('USD')).toBe(90000)
+	})
+
+	it('keeps prices in different currencies separate', () => {
+		const totals = getCartTotals([
+			{ ...testCar, currency: 'CZK' },
+			{ ...testCar2, currency: 'EUR' }
+		])
+		expect([...totals]).toEqual([['CZK', 150000], ['EUR', 90000]])
 	})
 })

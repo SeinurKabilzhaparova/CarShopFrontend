@@ -10,7 +10,6 @@ interface CartContextType {
 	removeFromCart: (id: string) => void
 	clearCart: () => void
 	isInCart: (id: number) => boolean
-	totalPrice: number
 }
 export const useCartStore = create<CartContextType>()(
 	persist(
@@ -29,11 +28,16 @@ export const useCartStore = create<CartContextType>()(
 			},
 			isInCart(id) {
 				return get().items.some(x => x.id === id.toString())
-			},
-			get totalPrice() {
-				return get().items.reduce((sum, item) => sum + item.price, 0)
 			}
 		}),
-		{ name: 'cart' }
+		{ name: 'cart', partialize: state => ({ items: state.items }) }
 	)
 )
+
+export function getCartTotals(items: readonly CartItem[]): Map<string, number> {
+	const totals = new Map<string, number>()
+	for (const { currency = 'USD', price } of items) {
+		totals.set(currency, (totals.get(currency) ?? 0) + price)
+	}
+	return totals
+}

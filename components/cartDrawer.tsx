@@ -3,7 +3,7 @@
 import { Button } from '@/components/ui/button'
 import { formatPrice } from '@/lib/cars'
 import { API_URL } from '@/lib/api-url'
-import { useCartStore } from '@/store/cartStore'
+import { getCartTotals, useCartStore } from '@/store/cartStore'
 import { ShoppingBag, Trash2, X } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -15,11 +15,7 @@ interface CartProps {
 export default function Cart({ onClose }: CartProps) {
 	const items = useCartStore(t => t.items)
 	const removeFromCart = useCartStore(t => t.removeFromCart)
-	const totals = new Map<string, number>()
-	for (const car of items) {
-		const currency = car.currency ?? 'USD'
-		totals.set(currency, (totals.get(currency) ?? 0) + car.price)
-	}
+	const totals = getCartTotals(items)
 
 	return createPortal(
 		<div className='fixed inset-0 z-50 flex justify-end'>
