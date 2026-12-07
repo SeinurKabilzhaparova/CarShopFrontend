@@ -1,48 +1,27 @@
 import { convKey, useChatStore } from '@/store/chatStore'
+import { fetchListingById } from '@/lib/api'
 import { act } from '@testing-library/react'
 import { beforeEach, vi } from 'vitest'
 
-// const mockStart = vi.fn().mockResolvedValue(undefined)
-// const mockStop = vi.fn().mockResolvedValue(undefined)
-// const mockInvoke = vi.fn().mockResolvedValue(undefined)
-// const mockOn = vi.fn()
+vi.mock('@/lib/api', () => ({ fetchListingById: vi.fn().mockResolvedValue(null) }))
 
-// const mockHub = {
-// 	on: mockOn,
-// 	start: vi.fn().mockResolvedValue(undefined),
-// 	stop: mockStop,
-// 	invoke: mockInvoke,
-// 	state: 'Connected'
-// }
-
-// const mockWithUrl = vi.fn().mockReturnThis()
-// const mockWithAutomaticReconnect = vi.fn().mockReturnThis()
-// const mockBuild = vi.fn().mockReturnValue(mockHub)
-
-// vi.mock('@microsoft/signalr', () => ({
-// 	HubConnectionState: {
-// 		Connected: 'Connected'
-// 	},
-// 	HubConnectionBuilder: vi.fn().mockImplementation(() => ({
-// 		withUrl: mockWithUrl,
-// 		withAutomaticReconnect: mockWithAutomaticReconnect,
-// 		build: mockBuild
-// 	}))
-// }))
-//
+const hub = vi.hoisted(() => ({
+	on: vi.fn(),
+	onreconnecting: vi.fn(),
+	onreconnected: vi.fn(),
+	onclose: vi.fn(),
+	start: vi.fn().mockResolvedValue(undefined),
+	stop: vi.fn().mockResolvedValue(undefined),
+	invoke: vi.fn().mockResolvedValue(undefined),
+	state: 'Connected'
+}))
 
 vi.mock('@microsoft/signalr', () => ({
-	HubConnectionBuilder: vi.fn().mockImplementation(() => ({
-		withUrl: vi.fn().mockReturnThis(),
-		mockWithAutomaticReconnect: vi.fn().mockReturnThis(),
-		build: vi.fn().mockReturnValue({
-			on: vi.fn(),
-			start: vi.fn().mockResolvedValue(undefined),
-			stop: vi.fn().mockResolvedValue(undefined),
-			invoke: vi.fn().mockResolvedValue(undefined),
-			state: 'Connected'
-		})
-	})),
+	HubConnectionBuilder: class {
+		withUrl() { return this }
+		withAutomaticReconnect() { return this }
+		build() { return hub }
+	},
 	HubConnectionState: { Connected: 'Connected' }
 }))
 
@@ -61,6 +40,72 @@ beforeEach(() => {
 })
 afterEach(() => {
 	vi.unstubAllGlobals()
+})
+
+describe('chat connection and inbox', () => {
+	it('loads existing server conversations for a seller with an empty browser', async () => {
+		const ref = { listingId: 'listing1', otherUserId: 'buyer1' }
+		vi.mocked(fetch).mockResolvedValueOnce(Response.json([ref]))
+		vi.mocked(fetchListingById).mockResolvedValueOnce({
+			id: 'listing1', year: 2020, brand: 'Skoda', name: 'Fabia', price: 180000, sellerId: 'seller1'
+		})
+		await useChatStore.getState().connect('seller-token', 'seller1')
+		expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/chat/conversations'), {
+			headers: { Authorization: 'Bearer seller-token' }
+		})
+		expect(useChatStore.getState().conversations).toEqual([
+			{ ...ref, listingTitle: '2020 Skoda Fabia', listingImage: '' }
+		])
+	})
+
+	it('discovers a new buyer conversation without first joining its room', async () => {
+		vi.mocked(fetch).mockResolvedValueOnce(Response.json([]))
+		await useChatStore.getState().connect('seller-token', 'seller1')
+		const callback = hub.on.mock.calls.find(([event]) => event === 'ConversationAvailable')?.[1]
+		expect(typeof callback).toBe('function')
+		callback({ listingId: 'listing1', otherUserId: 'buyer1' })
+		callback({ listingId: 'listing1', otherUserId: 'buyer1' })
+		expect(useChatStore.getState().conversations).toMatchObject([
+			{ listingId: 'listing1', otherUserId: 'buyer1' }
+		])
+		expect(hub.invoke).not.toHaveBeenCalled()
+	})
+
+	it('refreshes missed conversation references after reconnect', async () => {
+		vi.mocked(fetch).mockResolvedValueOnce(Response.json([]))
+		await useChatStore.getState().connect('seller-token', 'seller1')
+		hub.onreconnecting.mock.calls[0][0]()
+		expect(useChatStore.getState().connected).toBe(false)
+		vi.mocked(fetch).mockResolvedValueOnce(Response.json([{ listingId: 'l2', otherUserId: 'b2' }]))
+		hub.onreconnected.mock.calls[0][0]()
+		await vi.waitFor(() => expect(useChatStore.getState().conversations).toHaveLength(1))
+		expect(useChatStore.getState().connected).toBe(true)
+	})
+
+	it('does not apply an old account inbox response after logout', async () => {
+		let resolve!: (response: Response) => void
+		vi.mocked(fetch).mockImplementationOnce(() => new Promise(r => { resolve = r }))
+		const state = useChatStore.getState()
+		state.loadConversations('seller1')
+		const request = state.syncConversations('seller-token', 'seller1')
+		await state.disconnect()
+		state.loadConversations('buyer1')
+		resolve(Response.json([{ listingId: 'old-listing', otherUserId: 'old-user' }]))
+		await request
+		expect(useChatStore.getState().conversations).toEqual([])
+		expect(useChatStore.getState().messages).toEqual({})
+	})
+
+	it('propagates a failed send instead of reporting success', async () => {
+		vi.mocked(fetch).mockResolvedValueOnce(Response.json([]))
+		await useChatStore.getState().connect('seller-token', 'seller1')
+		hub.invoke.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('offline'))
+		await expect(useChatStore.getState().sendMessage('buyer1', 'l1', 'Hello'))
+			.rejects.toThrow('offline')
+		expect(hub.invoke.mock.calls).toEqual([
+			['JoinConversation', 'l1', 'buyer1'], ['SendMessage', 'buyer1', 'l1', 'Hello']
+		])
+	})
 })
 
 describe('chatStore initial state', () => {

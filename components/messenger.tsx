@@ -1,6 +1,6 @@
 'use client'
 
-import { Conversation, convKey, useChatStore } from '@/store/chatStore'
+import { ConversationRef, convKey, useChatStore } from '@/store/chatStore'
 import { useAuthStore } from '@/store/authStore'
 import { ArrowLeft } from 'lucide-react'
 import Link from 'next/link'
@@ -8,7 +8,9 @@ import { useEffect, useState } from 'react'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 
-export default function Messenger() {
+export default function Messenger({ initialConversation }: {
+	initialConversation?: ConversationRef
+}) {
 	const user = useAuthStore(x => x.user)
 	const token = useAuthStore(x=>x.token)
 	const {
@@ -21,17 +23,28 @@ export default function Messenger() {
 		connected
 	} = useChatStore()
 
-	const [selected, setSelected] = useState<Conversation | null>(null)
+	const [selection, setSelected] = useState<ConversationRef | null>(initialConversation ?? null)
 	const [text, setText] = useState('')
+	const [sending, setSending] = useState(false)
+	const [sendError, setSendError] = useState('')
+	const selected = conversations.find(c =>
+		c.listingId === selection?.listingId && c.otherUserId === selection?.otherUserId)
+	const listingId = selected?.listingId
+	const otherUserId = selected?.otherUserId
 	useEffect(() => {
-		if (!selected) return
-		loadHistory(selected.listingId, selected.otherUserId, token!)
-		joinConversation(selected.listingId, selected.otherUserId)
+		if (!listingId || !otherUserId || !token) return
+		let cancelled = false
+		async function openConversation(listing: string, otherUser: string, accessToken: string) {
+			if (connected) await joinConversation(listing, otherUser).catch(() => {})
+			if (!cancelled) await loadHistory(listing, otherUser, accessToken)
+		}
+		void openConversation(listingId, otherUserId, token)
 
 		return () => {
-			leaveConversation(selected.listingId, selected.otherUserId)
+			cancelled = true
+			if (connected) void leaveConversation(listingId, otherUserId)
 		}
-	}, [selected])
+	}, [listingId, otherUserId, token, connected, joinConversation, leaveConversation, loadHistory])
 
 	const key = selected
 		? convKey(selected.listingId, selected.otherUserId)
@@ -41,11 +54,17 @@ export default function Messenger() {
 	async function handleSend(e: React.FormEvent) {
 		e.preventDefault()
 
-		if (!selected) return
-		if (!text.trim()) return
-
-		await sendMessage(selected.otherUserId, selected.listingId, text.trim())
-		setText('')
+		if (!selected || !text.trim() || !connected || sending) return
+		setSending(true)
+		setSendError('')
+		try {
+			await sendMessage(selected.otherUserId, selected.listingId, text.trim())
+			setText('')
+		} catch {
+			setSendError('Could not send this message. Your draft is still here.')
+		} finally {
+			setSending(false)
+		}
 	}
 	if (conversations.length === 0) {
 		return (
@@ -99,11 +118,11 @@ export default function Messenger() {
 										isActive ? 'bg-secondary' : 'hover:bg-secondary/90'
 									}`}
 								>
-									<img
+									{conv.listingImage && <img
 										src={conv.listingImage}
-										alt={conv.listingTitle}
+										alt=''
 										className='h-16 w-24 shrink-0 rounded-none object-cover'
-									/>
+									/>}
 									<div className='min-w-0 '>
 										<p className='truncate font-semibold mt-1 text-muted-foreground'>
 											{conv.listingTitle}
@@ -137,11 +156,11 @@ export default function Messenger() {
 										<ArrowLeft />
 										Chats
 									</Button>
-										<img
+										{selected.listingImage && <img
 											src={selected.listingImage}
-											alt={selected.listingTitle}
+											alt=''
 											className='h-14 w-20 shrink-0 rounded-none object-cover'
-										/>
+										/>}
 								<div className='min-w-0'>
 									<p className='text-xs font-semibold uppercase tracking-widest text-muted-foreground'>
 										Conversation
@@ -187,6 +206,7 @@ export default function Messenger() {
 								)}
 							</div>
 
+							{sendError && <p role='alert' className='px-5 py-2 text-sm text-destructive'>{sendError}</p>}
 							<form
 								onSubmit={handleSend}
 								className='flex gap-3 border-t border-border p-5'
@@ -194,12 +214,13 @@ export default function Messenger() {
 								<Input
 									value={text}
 									onChange={e => setText(e.target.value)}
+									disabled={sending}
 									placeholder='Type a message...'
 									className='h-12 flex-1 rounded-none'
 								/>
 								<Button
 									type='submit'
-									disabled={!text.trim() || !connected}
+									disabled={!text.trim() || !connected || sending}
 									className='h-12 rounded-none px-5'
 								>
 									Send

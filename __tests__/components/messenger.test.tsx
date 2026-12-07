@@ -6,8 +6,8 @@ import { vi } from 'vitest'
 
 const mockLoadHistory = vi.fn()
 const mockSendMessage = vi.fn()
-const mockJoinConversation = vi.fn()
-const mockLeaveConversation = vi.fn()
+const mockJoinConversation = vi.fn().mockResolvedValue(undefined)
+const mockLeaveConversation = vi.fn().mockResolvedValue(undefined)
 
 vi.mock('@/store/chatStore', () => ({
 	convKey: (listingId: string, otherUserId: string) =>
@@ -183,5 +183,33 @@ describe('Messenger', () => {
 		fireEvent.click(screen.getByRole('button', { name: 'Send' }))
 
 		expect(mockSendMessage).not.toHaveBeenCalled()
+	})
+
+	it('opens the conversation selected by the listing link', async () => {
+		mockUseChatStore.mockReturnValue({
+			conversations: [conversation], messages: {},
+			loadHistory: mockLoadHistory, sendMessage: mockSendMessage,
+			joinConversation: mockJoinConversation, leaveConversation: mockLeaveConversation,
+			connected: true
+		} as unknown as ReturnType<typeof useChatStore>)
+		render(<Messenger initialConversation={{ listingId: 'car1', otherUserId: 'user2' }} />)
+		expect(screen.getByText('Conversation')).toBeInTheDocument()
+		await waitFor(() => expect(mockLoadHistory).toHaveBeenCalledWith('car1', 'user2', 'token'))
+	})
+
+	it('keeps unsent text when delivery fails', async () => {
+		mockSendMessage.mockRejectedValueOnce(new Error('offline'))
+		mockUseChatStore.mockReturnValue({
+			conversations: [conversation], messages: {},
+			loadHistory: mockLoadHistory, sendMessage: mockSendMessage,
+			joinConversation: mockJoinConversation, leaveConversation: mockLeaveConversation,
+			connected: true
+		} as unknown as ReturnType<typeof useChatStore>)
+		render(<Messenger initialConversation={{ listingId: 'car1', otherUserId: 'user2' }} />)
+		const input = screen.getByPlaceholderText('Type a message...')
+		fireEvent.change(input, { target: { value: 'Will it be available on Friday?' } })
+		fireEvent.click(screen.getByRole('button', { name: 'Send' }))
+		expect(await screen.findByRole('alert')).toHaveTextContent('Could not send this message')
+		expect(input).toHaveValue('Will it be available on Friday?')
 	})
 })
