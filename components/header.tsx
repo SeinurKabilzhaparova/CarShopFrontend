@@ -32,7 +32,7 @@ export function Header() {
 					CarHub
 				</Link>
 
-				<nav className='md:flex items-center gap-8 hidden'>
+				<nav className='lg:flex items-center gap-4 xl:gap-8 hidden'>
 					{!user
 						? navLinks
 								.filter(link => link.href !== '/chats')
@@ -80,12 +80,12 @@ export function Header() {
 					</Button>
 
 					<Button variant='ghost' size='icon' className='text-white/80 hover:bg-white/10 hover:text-white' asChild>
-						<Link href='/login'>
+						<Link href='/login' aria-label='Sign in'>
 							<User />
 						</Link>
 					</Button>
 
-					<Button className='hidden md:inline-flex h-11 px-6 bg-white text-black hover:bg-white/90' asChild>
+					<Button className='hidden lg:inline-flex h-11 px-6 bg-white text-black hover:bg-white/90' asChild>
 						<Link href='/contact'>
 							Book a call
 						</Link>
@@ -93,7 +93,9 @@ export function Header() {
 					<Button
 						variant='ghost'
 						size='icon'
-						className='md:hidden text-white hover:bg-white/10'
+						className='lg:hidden text-white hover:bg-white/10'
+					aria-label={isMenuOpen ? 'Close navigation' : 'Open navigation'}
+					aria-expanded={isMenuOpen}
 						onClick={() => setIsMenuOpen(prev => !prev)}
 					>
 						{isMenuOpen ? <X /> : <Menu />}
@@ -101,7 +103,7 @@ export function Header() {
 				</div>
 			</div>
 			{isMenuOpen && (
-				<nav className='md:hidden border-t border-white/10 bg-black/90 px-6 py-6 backdrop-blur-md'>
+				<nav className='lg:hidden border-t border-white/10 bg-black/90 px-6 py-6 backdrop-blur-md'>
 					<div className='flex flex-col gap-4'>
 						{!user
 							? navLinks
@@ -110,6 +112,7 @@ export function Header() {
 										<Link
 											key={link.href}
 											href={link.href}
+											onClick={() => setIsMenuOpen(false)}
 											className='text-sm font-medium uppercase tracking-wider text-white/80 hover:text-white transition-colors py-2'
 										>
 											{link.label}
@@ -119,6 +122,7 @@ export function Header() {
 										<Link
 											key={link.href}
 											href={link.href}
+											onClick={() => setIsMenuOpen(false)}
 											className='text-sm font-medium uppercase tracking-wider text-white/80 hover:text-white transition-colors py-2'
 										>
 											{link.label}
@@ -126,7 +130,7 @@ export function Header() {
 									))}
 
 						<Button className='mt-4 h-12 w-full bg-white text-black hover:bg-white/90' asChild>
-							<Link href='/contact'>
+							<Link href='/contact' onClick={() => setIsMenuOpen(false)}>
 								Book a call
 							</Link>
 						</Button>

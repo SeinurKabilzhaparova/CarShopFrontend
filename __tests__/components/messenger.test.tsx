@@ -197,6 +197,28 @@ describe('Messenger', () => {
 		await waitFor(() => expect(mockLoadHistory).toHaveBeenCalledWith('car1', 'user2', 'token'))
 	})
 
+	it('keeps the thumbnail slot for missing and broken listing photos', () => {
+		const second = { ...conversation, listingId: 'car2', listingImage: '', listingTitle: 'Audi Q5' }
+		mockUseChatStore.mockReturnValue({
+			conversations: [conversation, second], messages: {},
+			loadHistory: mockLoadHistory, sendMessage: mockSendMessage,
+			joinConversation: mockJoinConversation, leaveConversation: mockLeaveConversation,
+			connected: true
+		} as unknown as ReturnType<typeof useChatStore>)
+		const { container } = render(<Messenger />)
+
+		expect(screen.getAllByTestId('car-photo-placeholder')).toHaveLength(1)
+		const image = container.querySelector('img')!
+		expect(image).toHaveAttribute('src', '/bmw.jpg')
+		fireEvent.error(image)
+		expect(container.querySelector('img')).toBeNull()
+		expect(screen.getAllByTestId('car-photo-placeholder')).toHaveLength(2)
+
+		fireEvent.click(screen.getByRole('button', { name: 'Audi Q5' }))
+		expect(screen.getAllByTestId('car-photo-placeholder')).toHaveLength(3)
+		expect(screen.getByRole('link', { name: 'View listing' })).toHaveAttribute('href', '/inventory/car2')
+	})
+
 	it('keeps unsent text when delivery fails', async () => {
 		mockSendMessage.mockRejectedValueOnce(new Error('offline'))
 		mockUseChatStore.mockReturnValue({

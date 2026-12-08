@@ -2,11 +2,26 @@
 
 import { ConversationRef, convKey, useChatStore } from '@/store/chatStore'
 import { useAuthStore } from '@/store/authStore'
-import { ArrowLeft } from 'lucide-react'
+import { ArrowLeft, CarFront } from 'lucide-react'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
+
+function ListingThumbnail({ src, className }: { src: string; className: string }) {
+	const [failed, setFailed] = useState(false)
+	return (
+		<div aria-hidden='true' className={`grid shrink-0 place-items-center overflow-hidden border border-border bg-muted ${className}`}>
+			{src && !failed ? (
+				// Listing images can come from the API uploads host, outside the Next image allowlist.
+				// eslint-disable-next-line @next/next/no-img-element
+				<img src={src} alt='' className='size-full min-h-0 object-contain' onError={() => setFailed(true)} />
+			) : (
+				<CarFront data-testid='car-photo-placeholder' className='size-5 text-muted-foreground' />
+			)}
+		</div>
+	)
+}
 
 export default function Messenger({ initialConversation }: {
 	initialConversation?: ConversationRef
@@ -27,6 +42,9 @@ export default function Messenger({ initialConversation }: {
 	const [text, setText] = useState('')
 	const [sending, setSending] = useState(false)
 	const [sendError, setSendError] = useState('')
+	const messageHistory = useRef<HTMLDivElement>(null)
+	const followLatest = useRef(true)
+	const previousKey = useRef<string | null>(null)
 	const selected = conversations.find(c =>
 		c.listingId === selection?.listingId && c.otherUserId === selection?.otherUserId)
 	const listingId = selected?.listingId
@@ -50,6 +68,20 @@ export default function Messenger({ initialConversation }: {
 		? convKey(selected.listingId, selected.otherUserId)
 		: null
 	const currentMessages = key ? (messages[key] ?? []) : []
+	const newestMessage = currentMessages.at(-1)?.id
+
+	useEffect(() => {
+		const history = messageHistory.current
+		if (!history) {
+			previousKey.current = null
+			return
+		}
+		if (previousKey.current !== key || followLatest.current) {
+			history.scrollTop = history.scrollHeight
+			followLatest.current = true
+		}
+		previousKey.current = key
+	}, [key, newestMessage])
 
 	async function handleSend(e: React.FormEvent) {
 		e.preventDefault()
@@ -58,6 +90,7 @@ export default function Messenger({ initialConversation }: {
 		setSending(true)
 		setSendError('')
 		try {
+			followLatest.current = true
 			await sendMessage(selected.otherUserId, selected.listingId, text.trim())
 			setText('')
 		} catch {
@@ -68,7 +101,7 @@ export default function Messenger({ initialConversation }: {
 	}
 	if (conversations.length === 0) {
 		return (
-			<section className='flex items-center justify-center px-8 py-20'>
+			<section className='flex min-h-[50svh] items-center justify-center px-6 pt-24 pb-10'>
 				<div className='text-center'>
 					<p>Messages</p>
 					<h1 className='mt-3 text-4xl font-bold'>No conversation yet</h1>
@@ -86,25 +119,26 @@ export default function Messenger({ initialConversation }: {
 
 	return (
 		<section className='px-4 pt-20 pb-8 sm:px-8 sm:pt-24 sm:pb-12'>
-			<div className='mx-auto grid h-[75vh] max-w-6xl grid-cols-1 overflow-hidden rounded-md border border-border bg-background shadow-sm md:grid-cols-[320px_1fr]'>
+			<div className='mx-auto grid h-[max(21rem,calc(100dvh-7rem))] max-w-6xl grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden border border-border bg-background shadow-sm md:h-[max(24rem,calc(100dvh-8rem))] md:grid-cols-[minmax(16rem,30%)_minmax(0,1fr)]'>
 				<aside
-					className={`${selected ? 'hidden md:block' : 'block'} border-b border-border md:border-b-0 md:border-r`}
+					className={`${selected ? 'hidden md:flex' : 'flex'} min-h-0 min-w-0 flex-col md:border-r md:border-border`}
 				>
-					<header className='border-border border-b py-3.5 px-5'>
+					<header className='shrink-0 border-b border-border px-4 py-3 sm:px-5'>
 						<p className='text-xs font-semibold uppercase tracking-widest text-muted-foreground'>
 							Messages
 						</p>
 						<h1 className='mt-1 text-xl font-bold'>Chats</h1>
-										<div className='mt-3 flex items-center gap-2'>
+							<div className='mt-3 flex items-center gap-2'>
 							<span
-													className={`h-2 w-2 rounded-none ${connected ? ' bg-green-600' : 'bg-red-500'}`}
+								aria-hidden='true'
+								className={`h-2 w-2 ${connected ? 'bg-green-600' : 'bg-red-500'}`}
 							/>
 							<p className=' text-sm text-muted-foreground'>
 								{connected ? 'Connected' : 'Disconnected'}
 							</p>
 						</div>
 					</header>
-					<div className='max-h-65 overflow-y-auto md:max-h-none'>
+					<div role='region' aria-label='Conversation list' className='min-h-0 flex-1 overflow-y-auto overscroll-contain'>
 						{conversations.map(conv => {
 							const isActive =
 								selected?.listingId === conv.listingId &&
@@ -112,25 +146,17 @@ export default function Messenger({ initialConversation }: {
 
 							return (
 								<Button
-									key={`${conv.listingId}_${conv.otherUserId}`}
+									key={convKey(conv.listingId, conv.otherUserId)}
+									type='button'
+									variant='ghost'
+									aria-current={isActive ? 'true' : undefined}
 									onClick={() => setSelected(conv)}
-									className={`flex h-20 w-full shrink-0 items-center justify-start gap-4 border-b border-border p-4 text-left normal-case transition ${
-										isActive ? 'bg-secondary' : 'hover:bg-secondary/90'
-									}`}
+									className={`flex h-auto min-h-20 w-full items-center justify-start gap-3 whitespace-normal border-b border-border px-4 py-2 text-left normal-case tracking-normal focus-visible:ring-inset ${isActive ? 'bg-secondary' : ''}`}
 								>
-									{conv.listingImage && <img
-										src={conv.listingImage}
-										alt=''
-										className='h-16 w-24 shrink-0 rounded-none object-cover'
-									/>}
-									<div className='min-w-0 '>
-										<p className='truncate font-semibold mt-1 text-muted-foreground'>
-											{conv.listingTitle}
-										</p>
-										<p className='mb-1 text-xs text-muted-foreground'>
-											Open Conversation
-										</p>
-									</div>
+									<ListingThumbnail key={conv.listingImage} src={conv.listingImage} className='h-14 w-21' />
+									<span className='line-clamp-2 min-w-0 text-sm leading-snug [overflow-wrap:anywhere]' title={conv.listingTitle}>
+										{conv.listingTitle}
+									</span>
 								</Button>
 							)
 						})}
@@ -138,7 +164,7 @@ export default function Messenger({ initialConversation }: {
 				</aside>
 
 				<div
-					className={`${!selected ? 'hidden md:flex' : 'flex'} min-w-0 flex-col md:flex`}
+					className={`${!selected ? 'hidden md:flex' : 'flex'} min-h-0 min-w-0 flex-col`}
 				>
 					{!selected ? (
 						<div className='flex flex-1 items-center justify-center p-6'>
@@ -146,31 +172,45 @@ export default function Messenger({ initialConversation }: {
 						</div>
 					) : (
 						<>
-							<header className='flex items-center gap-4 border-b border-border p-5'>
+							<header className='shrink-0 border-b border-border px-3 py-2 sm:px-5 sm:py-3'>
 								<Button
 									type='button'
-										variant='outline'
-										onClick={() => setSelected(null)}
-										className='md:hidden'
-									>
-										<ArrowLeft />
-										Chats
-									</Button>
-										{selected.listingImage && <img
-											src={selected.listingImage}
-											alt=''
-											className='h-14 w-20 shrink-0 rounded-none object-cover'
-										/>}
-								<div className='min-w-0'>
-									<p className='text-xs font-semibold uppercase tracking-widest text-muted-foreground'>
-										Conversation
-									</p>
-									<h2 className='truncate text-xl font-bold'>
-										{selected.listingTitle}
-									</h2>
+									variant='ghost'
+									size='sm'
+									onClick={() => setSelected(null)}
+									className='-ml-2 mb-1 md:hidden'
+								>
+									<ArrowLeft aria-hidden='true' />
+									Chats
+								</Button>
+								<div className='flex items-center gap-3'>
+									<ListingThumbnail key={selected.listingImage} src={selected.listingImage} className='h-14 w-21 sm:h-16 sm:w-24' />
+									<div className='min-w-0'>
+										<p className='text-xs font-semibold uppercase tracking-widest text-muted-foreground'>
+											Conversation
+										</p>
+										<h2 className='line-clamp-2 text-base font-bold leading-tight [overflow-wrap:anywhere] sm:text-lg' title={selected.listingTitle}>
+											{selected.listingTitle}
+										</h2>
+										<Link
+											href={`/inventory/${encodeURIComponent(selected.listingId)}`}
+											className='mt-1 inline-block text-xs underline underline-offset-2'
+										>
+											View listing
+										</Link>
+									</div>
 								</div>
 							</header>
-							<div className='flex-1 overflow-y-auto bg-muted/20 p-6'>
+							<div
+								ref={messageHistory}
+								role='region'
+								aria-label='Message history'
+								onScroll={e => {
+									const history = e.currentTarget
+									followLatest.current = history.scrollHeight - history.clientHeight - history.scrollTop < 48
+								}}
+								className='min-h-0 flex-1 overflow-y-auto overscroll-contain bg-muted/20 p-3 sm:p-6'
+							>
 								{currentMessages.length === 0 ? (
 									<div className='flex h-full items-center justify-center'>
 										<p className='text-muted-foreground'>No messages yet</p>
@@ -187,7 +227,7 @@ export default function Messenger({ initialConversation }: {
 												<div
 													className={`max-w-[85%] rounded-none text-sm shadow-sm sm:max-w-[70%] px-4 py-3 ${isMine ? 'bg-primary text-primary-foreground' : 'border border-border bg-background'}`}
 												>
-													<p>{msg.message}</p>
+													<p className='whitespace-pre-wrap [overflow-wrap:anywhere]'>{msg.message}</p>
 													<div className='mt-2 flex items-center gap-2 text-xs opacity-70'>
 														<span>
 															{new Date(msg.createdAt).toLocaleTimeString([], {
@@ -206,15 +246,16 @@ export default function Messenger({ initialConversation }: {
 								)}
 							</div>
 
-							{sendError && <p role='alert' className='px-5 py-2 text-sm text-destructive'>{sendError}</p>}
+							{sendError && <p role='alert' className='shrink-0 px-3 py-2 text-sm text-destructive sm:px-5'>{sendError}</p>}
 							<form
 								onSubmit={handleSend}
-								className='flex gap-3 border-t border-border p-5'
+								className='flex shrink-0 gap-2 border-t border-border p-3 sm:gap-3 sm:px-5'
 							>
 								<Input
 									value={text}
 									onChange={e => setText(e.target.value)}
 									disabled={sending}
+									aria-label='Message'
 									placeholder='Type a message...'
 									className='h-12 flex-1 rounded-none'
 								/>

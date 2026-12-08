@@ -54,7 +54,7 @@ export default function RootLayout({
 					<ThemeWrapper>
 						<ChatConnect />
 						<QueryProvider >
-							<main>{children}</main>
+							{children}
 						</QueryProvider>
 					</ThemeWrapper>
 				</ThemeProvider>
