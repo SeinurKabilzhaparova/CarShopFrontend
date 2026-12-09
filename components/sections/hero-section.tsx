@@ -55,8 +55,8 @@ export default function HeroSection() {
 							className='h-14 px-10 border-white/30 text-white bg-transparent hover:bg-white/10 hover:text-white hover:border-white w-full sm:w-auto'
 							asChild
 						>
-							<Link href='/contact'>
-								Book a Call
+							<Link href='/seller/dashboard'>
+								Sell a car
 							</Link>
 						</Button>
 					</div>

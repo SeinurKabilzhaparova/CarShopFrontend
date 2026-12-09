@@ -23,7 +23,7 @@ interface apiCar {
 	brand: string
 	model: string
 	year: number
-	mileage?: string
+	mileage?: string | number
 	transmission?: string
 	fuelType?: string
 	vin: { value: string }
@@ -58,16 +58,21 @@ function ListingToCar(listing: apiListing): Car {
 		currency: listing.car.price.currency,
 		image: firstImage ? getListingPhotoUrl(firstImage) : undefined,
 		featured: listing.status === 1,
-		sellerId: listing.sellerId
+		sellerId: listing.sellerId,
+		listingStatus: listing.listingStatus
 	}
+}
+
+export async function fetchInventory(search = ''): Promise<Car[]> {
+	const result = await fetch(`${API_URL}/api/listing${search ? `?${search}` : ''}`, { cache: 'no-store' })
+	if (!result.ok) throw new Error('Could not load vehicle listings.')
+	const data: apiListing[] = await result.json()
+	return data.filter(d => d.car != null).map(ListingToCar)
 }
 
 export async function fetchListing(): Promise<Car[]> {
 	try {
-		const result = await fetch(`${API_URL}/api/listing`, { cache: 'no-store' })
-		if (!result.ok) return []
-		const data: apiListing[] = await result.json()
-		return data.filter(d => d.car != null).map(ListingToCar)
+		return await fetchInventory()
 	} catch {
 		return []
 	}

@@ -23,6 +23,21 @@ export interface Conversation extends ConversationRef {
 	listingImage: string
 }
 
+interface UnreadConversation extends ConversationRef {
+	count: number
+}
+
+interface ConversationRead {
+	listingId: string
+	senderId: string
+	receiverId: string
+	throughCreatedAt: string
+}
+
+interface ChatNotice extends ConversationRef {
+	messageId: string
+}
+
 function fallbackTitle(listingId: string) {
 	return `Listing ${listingId.slice(0, 8)}`
 }
@@ -34,6 +49,13 @@ export function convKey(listingId: string, otherUserId: string) {
 interface ChatState {
 	conversations: Conversation[]
 	messages: Record<string, ChatMsg[]>
+	unread: Record<string, number>
+	notice: ChatNotice | null
+	activeConversationKey: string | null
+	setActiveConversation: (key: string | null) => void
+	dismissNotice: (messageId: string) => void
+	syncUnread: (token: string, userId: string) => Promise<void>
+	markRead: (message: ChatMsg, token: string) => Promise<void>
 	connected: boolean
 	_hub: signalR.HubConnection | null
 	_userId: string | undefined
@@ -55,6 +77,25 @@ function saveConversations(userId: string, conversations: Conversation[]) {
 }
 
 export const useChatStore = create<ChatState>()((set, get) => {
+	let accountGeneration = 0
+	let unreadRequest = 0
+	const seenNotices = new Set<string>()
+	const pendingRead = new Set<string>()
+
+	function applyReceipt(receipt: ConversationRead, userId: string) {
+		const other = receipt.senderId === userId ? receipt.receiverId : receipt.senderId
+		const key = convKey(receipt.listingId, other)
+		set(state => {
+			const messages = state.messages[key]
+			if (!messages) return state
+			const through = Date.parse(receipt.throughCreatedAt)
+			return { messages: { ...state.messages, [key]: messages.map(m =>
+				m.senderID === receipt.senderId && m.receiverID === receipt.receiverId && Date.parse(m.createdAt) <= through
+					? { ...m, isRead: true }
+					: m) } }
+		})
+	}
+
 	const addRefs = async (refs: ConversationRef[], userId: string, hub: signalR.HubConnection | null) => {
 		const isCurrent = () => get()._userId === userId && get()._hub === hub
 		if (!isCurrent()) return
@@ -98,6 +139,49 @@ export const useChatStore = create<ChatState>()((set, get) => {
 	return {
 		conversations: [],
 		messages: {},
+		unread: {},
+		notice: null,
+		activeConversationKey: null,
+		setActiveConversation(key) { set({ activeConversationKey: key }) },
+		dismissNotice(messageId) {
+			set(state => state.notice?.messageId === messageId ? { notice: null } : state)
+		},
+		async syncUnread(token, userId) {
+			const request = ++unreadRequest
+			const generation = accountGeneration
+			try {
+				const res = await fetch(`${API_URL}/api/chat/unread`, {
+					cache: 'no-store',
+					headers: { Authorization: `Bearer ${token}` }
+				})
+				if (!res.ok) return
+				const refs: UnreadConversation[] = await res.json()
+				if (!Array.isArray(refs) || request !== unreadRequest || generation !== accountGeneration || get()._userId !== userId) return
+				set({ unread: Object.fromEntries(refs.map(ref => [convKey(ref.listingId, ref.otherUserId), ref.count])) })
+				void addRefs(refs.map(({ listingId, otherUserId }) => ({ listingId, otherUserId })), userId, get()._hub)
+			} catch { /* Refresh on reconnect or the next poll. */ }
+		},
+		async markRead(message, token) {
+			const userId = get()._userId
+			if (!userId || message.receiverID !== userId || pendingRead.has(message.id)) return
+			const generation = accountGeneration
+			pendingRead.add(message.id)
+			try {
+				const args = [message.listingID, message.senderID, message.id].map(encodeURIComponent).join('/')
+				const res = await fetch(`${API_URL}/api/chat/read/${args}`, {
+					method: 'POST',
+					headers: { Authorization: `Bearer ${token}` }
+				})
+				if (!res.ok || generation !== accountGeneration) return
+				const receipt: ConversationRead = await res.json()
+				if (generation !== accountGeneration) return
+				applyReceipt(receipt, userId)
+				void get().syncUnread(token, userId)
+			} catch { /* Reopening/reconnecting the thread will retry. */ }
+			finally {
+				if (generation === accountGeneration) pendingRead.delete(message.id)
+			}
+		},
 		connected: false,
 		_hub: null,
 		_userId: undefined,
@@ -121,16 +205,23 @@ export const useChatStore = create<ChatState>()((set, get) => {
 					return { messages: { ...prev.messages, [key]: [...existing, msg] } }
 				})
 			})
-			hub.on('ConversationAvailable', (ref: ConversationRef) => {
-				if (isCurrent()) void addRefs([ref], userId, hub)
-			})
-			hub.on('ReceiveMarkAsRead', (senderId: string) => {
+			hub.on('ConversationAvailable', (ref: ConversationRef & { messageId?: string }) => {
 				if (!isCurrent()) return
-				set(prev => ({
-					messages: Object.fromEntries(Object.entries(prev.messages).map(([key, msgs]) => [
-						key, msgs.map(m => m.senderID === senderId ? { ...m, isRead: true } : m)
-					]))
-				}))
+				const { listingId, otherUserId, messageId } = ref
+				void addRefs([{ listingId, otherUserId }], userId, hub)
+				if (!messageId || seenNotices.has(messageId)) return
+				seenNotices.add(messageId)
+				if (seenNotices.size > 200) seenNotices.delete(seenNotices.values().next().value!)
+				if (get().activeConversationKey !== convKey(listingId, otherUserId) ||
+					document.visibilityState === 'hidden') {
+					set({ notice: { listingId, otherUserId, messageId } })
+				}
+				void get().syncUnread(token, userId)
+			})
+			hub.on('ReceiveMarkAsRead', (receipt: ConversationRead) => {
+				if (!isCurrent() || (receipt.senderId !== userId && receipt.receiverId !== userId)) return
+				applyReceipt(receipt, userId)
+				if (receipt.receiverId === userId) void get().syncUnread(token, userId)
 			})
 			hub.onreconnecting(() => {
 				if (isCurrent()) set({ connected: false })
@@ -139,6 +230,7 @@ export const useChatStore = create<ChatState>()((set, get) => {
 				if (!isCurrent()) return
 				set({ connected: true })
 				void get().syncConversations(token, userId)
+				void get().syncUnread(token, userId)
 			})
 			hub.onclose(() => {
 				if (isCurrent()) set({ _hub: null, connected: false })
@@ -150,22 +242,27 @@ export const useChatStore = create<ChatState>()((set, get) => {
 			} catch {
 				if (isCurrent()) set({ _hub: null, connected: false })
 			}
-			if (get()._userId === userId) await get().syncConversations(token, userId)
+			if (get()._userId === userId) {
+				await Promise.all([get().syncConversations(token, userId), get().syncUnread(token, userId)])
+			}
 		},
 		async disconnect() {
 			const hub = get()._hub
-			set({ _hub: null, connected: false, _userId: undefined, conversations: [], messages: {} })
+			accountGeneration++
+			seenNotices.clear()
+			pendingRead.clear()
+			set({ _hub: null, connected: false, _userId: undefined, conversations: [], messages: {}, unread: {}, notice: null, activeConversationKey: null })
 			if (hub) await hub.stop().catch(() => {})
 		},
 		async loadHistory(listingId, otherUserId, token) {
-			const userId = get()._userId
+			const generation = accountGeneration
 			try {
 				const res = await fetch(`${API_URL}/api/chat/history/${encodeURIComponent(listingId)}/${encodeURIComponent(otherUserId)}`, {
 					headers: { Authorization: `Bearer ${token}` }
 				})
 				if (!res.ok) return
 				const history: ChatMsg[] = await res.json()
-				if (get()._userId !== userId) return
+				if (generation !== accountGeneration) return
 				const key = convKey(listingId, otherUserId)
 				set(prev => {
 					const merged = new Map((prev.messages[key] ?? []).map(msg => [msg.id, msg]))
@@ -203,7 +300,10 @@ export const useChatStore = create<ChatState>()((set, get) => {
 				const stored = JSON.parse(localStorage.getItem(`chat_convs_${userId}`) ?? '[]')
 				if (Array.isArray(stored)) conversations = stored
 			} catch { /* Ignore stale or unavailable storage. */ }
-			set({ conversations, messages: {}, _userId: userId })
+			accountGeneration++
+			seenNotices.clear()
+			pendingRead.clear()
+			set({ conversations, messages: {}, unread: {}, notice: null, activeConversationKey: null, _userId: userId })
 		},
 		async syncConversations(token, userId) {
 			const hub = get()._hub

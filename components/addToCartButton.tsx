@@ -2,7 +2,7 @@
 
 import { Car } from '@/lib/cars'
 import { useCartStore } from '@/store/cartStore'
-import { Check, ShoppingBag } from 'lucide-react'
+import { Check, Bookmark } from 'lucide-react'
 import { Button } from './ui/button'
 
 interface AddToCartButtonProps {
@@ -18,11 +18,11 @@ export default function AddToCartButton({
 }: AddToCartButtonProps) {
 	const addToCart = useCartStore(x => x.addToCart)
 	const removeFromCart = useCartStore(x => x.removeFromCart)
-	const isInCart = useCartStore(x => x.isInCart)
+	const saved = useCartStore(x => x.items.some(item => item.id === car.id))
 
 	function handleClick(e: React.MouseEvent) {
 		e.preventDefault()
-		if (isInCart(Number(car.id))) {
+		if (saved) {
 			removeFromCart(car.id)
 		} else {
 			addToCart(car)
@@ -35,9 +35,12 @@ export default function AddToCartButton({
 				size='icon'
 				variant='outline'
 				className={className}
+				type='button'
+				aria-pressed={saved}
+				aria-label={saved ? 'Remove saved car' : 'Save car'}
 				onClick={handleClick}
 			>
-				{isInCart(Number(car.id)) ? <Check /> : <ShoppingBag />}
+				{saved ? <Check /> : <Bookmark />}
 			</Button>
 		)
 	}
@@ -47,17 +50,19 @@ export default function AddToCartButton({
 			size='lg'
 			variant='outline'
 			className={`h-14 w-full ${className ?? ''}`}
+			type='button'
+			aria-pressed={saved}
 			onClick={handleClick}
 		>
-			{isInCart(Number(car.id)) ? (
+			{saved ? (
 				<>
 					<Check />
-					<span>Added</span>
+					<span>Saved</span>
 				</>
 			) : (
 				<>
-					<ShoppingBag />
-					<span>Add to Cart</span>
+					<Bookmark />
+					<span>Save car</span>
 				</>
 			)}
 		</Button>

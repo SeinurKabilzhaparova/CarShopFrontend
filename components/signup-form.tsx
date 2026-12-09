@@ -10,6 +10,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { SignUpFormSchema } from '@/lib/schemas'
 import { cn } from '@/lib/utils'
+import { authDestination, authHref } from '@/lib/auth-navigation'
 import { useAuthStore } from '@/store/authStore'
 import { zodResolver } from '@hookform/resolvers/zod'
 import Link from 'next/link'
@@ -21,8 +22,9 @@ type SignUpData = z.infer<typeof SignUpFormSchema>
 
 export default function SignupForm({
 	className,
+	nextPath = '/inventory',
 	...props
-}: React.ComponentProps<'div'>) {
+}: React.ComponentProps<'div'> & { nextPath?: string }) {
 	const {
 		register,
 		handleSubmit,
@@ -35,7 +37,7 @@ export default function SignupForm({
 	async function onSubmit(data: SignUpData) {
 		try {
 			await Register(data.email, data.password)
-			router.push('/inventory')
+			router.push(authDestination(nextPath))
 		} catch {
 			setError('root', { message: 'Could not create your account. Please try again.' })
 		}
@@ -49,8 +51,9 @@ export default function SignupForm({
 							CarHub
 						</Link>
 						<h1 className='text-2xl font-bold'>Create account</h1>
+						{nextPath === '/seller/dashboard' && <FieldDescription>After signing up, create your seller profile. The same account can browse and message other sellers.</FieldDescription>}
 						<FieldDescription>
-							Already have an account? <Link href='/login' className='font-semibold text-foreground hover:underline'>Sign in</Link>
+							Already have an account? <Link href={authHref('/login', nextPath)} className='font-semibold text-foreground hover:underline'>Sign in</Link>
 						</FieldDescription>
 					</div>
 					<Field>
@@ -81,9 +84,9 @@ export default function SignupForm({
 					</Field>
 				</FieldGroup>
 			</form>
-			<FieldDescription className='text-center'>
-				By clicking continue, you agree to our <a href='#' className='font-semibold text-foreground hover:underline'>Terms of Service</a> and <a href='#' className='font-semibold text-foreground hover:underline'>Privacy Policy</a>.
-			</FieldDescription>
+			{nextPath === '/inventory' && (
+				<Link href={authHref('/signup', '/seller/dashboard')} className='text-center text-sm underline'>Create an account to sell a car</Link>
+			)}
 		</div>
 	)
 }

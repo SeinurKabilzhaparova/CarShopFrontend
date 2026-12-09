@@ -1,5 +1,8 @@
 import { LoginForm } from '@/components/login-form'
+import { authDestination } from '@/lib/auth-navigation'
 
-export default function LoginPage() {
-	return <LoginForm />
+export default async function LoginPage({
+	searchParams
+}: { searchParams: Promise<{ next?: string | string[] }> }) {
+	return <LoginForm nextPath={authDestination((await searchParams).next)} />
 }

@@ -1,3 +1,4 @@
+import CarShopAssistant from '@/components/carshop-assistant'
 import ChatConnect from '@/components/chatConnect'
 import { cn } from '@/lib/utils'
 import type { Metadata } from 'next'
@@ -53,6 +54,7 @@ export default function RootLayout({
 				<ThemeProvider>
 					<ThemeWrapper>
 						<ChatConnect />
+						<CarShopAssistant />
 						<QueryProvider >
 							{children}
 						</QueryProvider>

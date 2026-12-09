@@ -31,6 +31,9 @@ export default function Messenger({ initialConversation }: {
 	const {
 		conversations,
 		messages,
+		unread,
+		markRead,
+		setActiveConversation,
 		loadHistory,
 		sendMessage,
 		joinConversation,
@@ -69,6 +72,27 @@ export default function Messenger({ initialConversation }: {
 		: null
 	const currentMessages = key ? (messages[key] ?? []) : []
 	const newestMessage = currentMessages.at(-1)?.id
+	const latestUnread = currentMessages.findLast(message => !message.isRead && message.receiverID === user?.id)
+
+	useEffect(() => {
+		if (!key || !setActiveConversation) return
+		setActiveConversation(key)
+		return () => setActiveConversation(null)
+	}, [key, setActiveConversation])
+
+	useEffect(() => {
+		if (!token || !latestUnread || !markRead) return
+		function readVisibleThread() {
+			if (token && latestUnread && document.visibilityState !== 'hidden') void markRead(latestUnread, token)
+		}
+		readVisibleThread()
+		document.addEventListener('visibilitychange', readVisibleThread)
+		window.addEventListener('focus', readVisibleThread)
+		return () => {
+			document.removeEventListener('visibilitychange', readVisibleThread)
+			window.removeEventListener('focus', readVisibleThread)
+		}
+	}, [token, latestUnread, markRead, connected])
 
 	useEffect(() => {
 		const history = messageHistory.current
@@ -140,13 +164,13 @@ export default function Messenger({ initialConversation }: {
 					</header>
 					<div role='region' aria-label='Conversation list' className='min-h-0 flex-1 overflow-y-auto overscroll-contain'>
 						{conversations.map(conv => {
-							const isActive =
-								selected?.listingId === conv.listingId &&
-								selected?.otherUserId === conv.otherUserId
+							const convId = convKey(conv.listingId, conv.otherUserId)
+							const isActive = key === convId
+							const unreadCount = unread?.[convId] ?? 0
 
 							return (
 								<Button
-									key={convKey(conv.listingId, conv.otherUserId)}
+									key={convId}
 									type='button'
 									variant='ghost'
 									aria-current={isActive ? 'true' : undefined}
@@ -157,6 +181,11 @@ export default function Messenger({ initialConversation }: {
 									<span className='line-clamp-2 min-w-0 text-sm leading-snug [overflow-wrap:anywhere]' title={conv.listingTitle}>
 										{conv.listingTitle}
 									</span>
+									{unreadCount > 0 && (
+										<span aria-label={`${unreadCount} unread`} className='ml-auto shrink-0 bg-primary px-1.5 py-0.5 text-xs text-primary-foreground'>
+											{unreadCount > 99 ? '99+' : unreadCount}
+										</span>
+									)}
 								</Button>
 							)
 						})}

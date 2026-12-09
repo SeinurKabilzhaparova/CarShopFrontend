@@ -3,58 +3,39 @@
 import InventoryFilters from '@/components/inventory-filters'
 import InventoryHeader from '@/components/inventoryHeader'
 import InventorySection from '@/components/sections/inventorySection'
-import { fetchListing } from '@/lib/api'
-import { Car } from '@/lib/cars'
+import { Button } from '@/components/ui/button'
+import { fetchInventory } from '@/lib/api'
+import { inventoryApiSearch } from '@/lib/inventory-filters'
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'next/navigation'
 import { Suspense } from 'react'
 
-function filterCars(allCars: Car[], brand: string): Car[] {
-	return allCars.filter(car => {
-		if (brand !== 'All' && car.brand !== brand) return false
-
-		return true
-	})
-}
-
-function sortCars(filteredCars: Car[], sort: string): Car[] {
-	const sorted = [...filteredCars]
-
-	switch (sort) {
-		case 'price-asc':
-			sorted.sort((a, b) => a.price - b.price)
-			break
-		case 'price-desc':
-			sorted.sort((a, b) => b.price - a.price)
-			break
-
-		case 'year-asc':
-			sorted.sort((a, b) => a.year - b.year)
-			break
-		case 'year-desc':
-			sorted.sort((a, b) => b.year - a.year)
-			break
-	}
-	return sorted
-}
-
 function InventoryContent() {
 	const params = useSearchParams()
-	const { data, isLoading } = useQuery<Car[]>({
-		queryKey: ['listings'],
-		queryFn: fetchListing,
-		staleTime: 60000
+	const search = inventoryApiSearch(params)
+	const { data, isPending, isError, refetch } = useQuery({
+		queryKey: ['listings', search],
+		queryFn: () => fetchInventory(search)
 	})
-	const brand = params.get('brand') ?? 'All'
-	const sort = params.get('sort') ?? 'price'
-	const filtered = filterCars(data ?? [], brand)
-	const sorted = sortCars(filtered, sort)
+	const { data: catalogue } = useQuery({
+		queryKey: ['listings', ''],
+		queryFn: () => fetchInventory(),
+		staleTime: 30_000
+	})
+	const brands = [...new Set((catalogue ?? []).map(car => car.brand))].sort((a, b) => a.localeCompare(b))
+	const brand = params.get('brand')
+	const models = [...new Set((catalogue ?? [])
+		.filter(car => !brand || brand === 'All' || car.brand === brand)
+		.map(car => car.name))].sort((a, b) => a.localeCompare(b))
 
 	return (
 		<>
-			<InventoryFilters />
-			{isLoading && <p className='px-6 py-4 text-center text-muted-foreground'>Loading...</p>}
-			<InventorySection Cars={sorted} />
+			<InventoryFilters brands={brands} models={models} />
+			{isPending && <p role='status' className='px-6 py-10 text-center text-muted-foreground'>Loading vehicles…</p>}
+			{isError && <p role='alert' className='px-6 py-10 text-center'>Could not load vehicle listings. <Button type='button' variant='link' onClick={() => { void refetch() }}>Try again</Button></p>}
+			{!isPending && !isError && (data?.length
+				? <InventorySection key={search} Cars={data} />
+				: <p role='status' className='px-6 py-12 text-center'>No vehicles match these filters.</p>)}
 		</>
 	)
 }
@@ -65,10 +46,9 @@ export default function InventoryPage() {
 			<InventoryHeader
 				text1='Our Collection'
 				text2='Vehicle Inventory'
-				text3='Explore our curated collection of premium vehicles. Find the perfect car tailored to your lifestyle and preferences.'
+				text3='Browse available cars from private sellers and dealerships.'
 			/>
-
-			<Suspense fallback={<p className='px-6 py-4 text-center text-muted-foreground'>Loading...</p>}>
+			<Suspense fallback={<p className='px-6 py-4 text-center text-muted-foreground'>Loading…</p>}>
 				<InventoryContent />
 			</Suspense>
 		</>

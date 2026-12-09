@@ -7,11 +7,7 @@ const footerLinks = {
 		{ href: '/contact', label: 'Contact' }
 	],
 	services: [
-		{ href: '/seller/listings/new', label: 'Sell your car' },
-		// TODO: replace with actual test-drive page when created
-		{ href: '#', label: 'Book a test drive' },
-		// TODO: replace with actual AI assistant page when created
-		{ href: '#', label: 'AI assistant' }
+		{ href: '/seller/dashboard', label: 'Sell your car' }
 	]
 }
 export default function Footer() {

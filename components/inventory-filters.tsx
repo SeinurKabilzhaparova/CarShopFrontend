@@ -2,118 +2,65 @@
 
 import FadeIn from '@/components/animations/FadeIn'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue
-} from './ui/select'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './ui/select'
+import { Button } from './ui/button'
 
-const BRANDS = [
-	'All',
-	'Tesla',
-	'BMW',
-	'Porsche',
-	'Mercedes-Benz',
-	'Audi',
-	'Jaguar'
+const FUEL_TYPES = ['Petrol', 'Diesel', 'Electric', 'Hybrid', 'LPG', 'CNG', 'Hydrogen']
+const TRANSMISSIONS = ['Automatic', 'Manual']
+const SORT_OPTIONS: [string, string][] = [
+	['default', 'Default order'],
+	['price-asc', 'Price: Low to High'],
+	['price-desc', 'Price: High to Low'],
+	['year-asc', 'Year: Old to New'],
+	['year-desc', 'Year: New to Old'],
+	['mileage-asc', 'Mileage: Low to High'],
+	['mileage-desc', 'Mileage: High to Low']
 ]
 
-const FUEL_TYPES = ['All', 'Petrol', 'Diesel', 'Electric', 'Hybrid']
+function FilterSelect({ label, all, value, options, onChange }: {
+	label: string; all?: string; value: string; options: [string, string][]; onChange: (value: string) => void
+}) {
+	return (
+		<Select value={value} onValueChange={onChange}>
+			<SelectTrigger aria-label={label} className='h-12 min-w-[140px] border-border bg-background text-xs font-semibold'>
+				<SelectValue placeholder={label} />
+			</SelectTrigger>
+			<SelectContent>
+				{all && <SelectItem value='All'>{all}</SelectItem>}
+				{options.map(([id, name]) => <SelectItem key={id} value={id}>{name}</SelectItem>)}
+			</SelectContent>
+		</Select>
+	)
+}
 
-const TRANSMISSIONS = ['All', 'Automatic', 'Manual']
-
-const SORT_OPTIONS = [
-	{ value: 'default', label: 'Sort By' },
-	{ value: 'price-asc', label: 'Price: Low to High' },
-	{ value: 'price-desc', label: 'Price: High to Low' },
-	{ value: 'year-asc', label: 'Year: Old to New' },
-	{ value: 'year-desc', label: 'Year: New to Old' },
-	{ value: 'mileage-asc', label: 'Mileage: Low to High' },
-	{ value: 'mileage-desc', label: 'Mileage: High to Low' }
-]
-
-export default function InventoryFilters() {
+export default function InventoryFilters({ brands, models }: { brands: string[]; models: string[] }) {
 	const router = useRouter()
 	const pathname = usePathname()
-	const searchParams = useSearchParams()
-
-	// /inventory?brand=All
-	const brand = searchParams.get('brand') ?? 'All'
-	const fuelType = searchParams.get('fuelType') ?? 'All'
-	const transmission = searchParams.get('transmission') ?? 'All'
-	const sort = searchParams.get('sort') ?? 'default'
-
-	function updateParam(key: string, value: string) {
-		const params = new URLSearchParams(searchParams.toString())
-
-		if (value === 'All' || value === 'default') {
-			params.delete(key)
-		} else {
-			params.set(key, value)
-		}
-
-		router.push(pathname + '?' + params.toString(), { scroll: false })
+	const search = useSearchParams()
+	const options = (values: string[], selected: string): [string, string][] =>
+		[...new Set([...values, ...(selected !== 'All' ? [selected] : [])])].map(value => [value, value])
+	const brand = search.get('brand') || 'All'
+	const model = search.get('model') || 'All'
+	const fuel = search.get('fuelType') || 'All'
+	const transmission = search.get('transmission') || 'All'
+	const sort = search.get('sort') || 'default'
+	const updateParam = (key: string, value: string) => {
+		const params = new URLSearchParams(search.toString())
+		if (key === 'brand') params.delete('model')
+		if (value === 'All' || value === 'default') params.delete(key)
+		else params.set(key, value)
+		router.push(params.size ? `${pathname}?${params}` : pathname, { scroll: false })
 	}
-
-	const hasActiveFilters =
-		brand !== 'All' ||
-		fuelType !== 'All' ||
-		transmission !== 'All' ||
-		sort !== 'default'
 
 	return (
 		<FadeIn delay={0.1}>
-			<div className='flex flex-wrap items-center gap-3 bg-secondary px-6 py-5 md:px-12'>
-				<Select value={brand} onValueChange={v => updateParam('brand', v)}>
-					<SelectTrigger className='h-12 min-w-[140px] border-border bg-background uppercase text-xs font-semibold tracking-wider'>
-						<SelectValue placeholder='Brand' />
-					</SelectTrigger>
-					<SelectContent>
-						{BRANDS.map(b => (
-							<SelectItem key={b} value={b} className='text-xs uppercase'>
-								{b === 'All' ? 'All brands' : b}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
-				<Select value={fuelType} onValueChange={v => updateParam('fuelType', v)}>
-					<SelectTrigger className='h-12 min-w-[140px] border-border bg-background uppercase text-xs font-semibold tracking-wider'>
-						<SelectValue placeholder='Fuel Type' />
-					</SelectTrigger>
-					<SelectContent>
-						{FUEL_TYPES.map(ft => (
-							<SelectItem key={ft} value={ft} className='text-xs uppercase'>
-								{ft === 'All' ? 'All fuel types' : ft}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
-				<Select value={transmission} onValueChange={v => updateParam('transmission', v)}>
-					<SelectTrigger className='h-12 min-w-[160px] border-border bg-background uppercase text-xs font-semibold tracking-wider'>
-						<SelectValue placeholder='Transmission' />
-					</SelectTrigger>
-					<SelectContent>
-						{TRANSMISSIONS.map(t => (
-							<SelectItem key={t} value={t} className='text-xs uppercase'>
-								{t === 'All' ? 'All transmissions' : t}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
-				<Select value={sort} onValueChange={v => updateParam('sort', v)}>
-					<SelectTrigger className='h-12 min-w-[160px] border-border bg-background uppercase text-xs font-semibold tracking-wider'>
-						<SelectValue placeholder='Sort By' />
-					</SelectTrigger>
-					<SelectContent>
-						{SORT_OPTIONS.map(s => (
-							<SelectItem key={s.value} value={s.value} className='text-xs uppercase'>
-								{s.label}
-							</SelectItem>
-						))}
-					</SelectContent>
-				</Select>
+			<div className='flex flex-wrap items-center gap-3 bg-secondary px-6 py-5 md:px-12' role='group' aria-label='Vehicle filters'>
+				<FilterSelect label='Brand' all='All brands' value={brand} options={options(brands, brand)} onChange={v => updateParam('brand', v)} />
+				<FilterSelect label='Model' all='All models' value={model} options={options(models, model)} onChange={v => updateParam('model', v)} />
+				<FilterSelect label='Fuel type' all='All fuel types' value={fuel} options={options(FUEL_TYPES, fuel)} onChange={v => updateParam('fuelType', v)} />
+				<FilterSelect label='Transmission' all='All transmissions' value={transmission} options={options(TRANSMISSIONS, transmission)} onChange={v => updateParam('transmission', v)} />
+				<FilterSelect label='Sort by' value={sort} options={SORT_OPTIONS} onChange={v => updateParam('sort', v)} />
+				{search.size > 0 && <Button type='button' variant='link' onClick={() => router.push(pathname, { scroll: false })}>Clear filters</Button>}
 			</div>
 		</FadeIn>
 	)

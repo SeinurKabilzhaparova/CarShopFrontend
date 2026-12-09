@@ -9,7 +9,7 @@ interface CartContextType {
 	addToCart: (item: CartItem) => void
 	removeFromCart: (id: string) => void
 	clearCart: () => void
-	isInCart: (id: number) => boolean
+	isInCart: (id: string) => boolean
 }
 export const useCartStore = create<CartContextType>()(
 	persist(
@@ -27,7 +27,7 @@ export const useCartStore = create<CartContextType>()(
 				set({ items: [] })
 			},
 			isInCart(id) {
-				return get().items.some(x => x.id === id.toString())
+				return get().items.some(x => x.id === id)
 			}
 		}),
 		{ name: 'cart', partialize: state => ({ items: state.items }) }

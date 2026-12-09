@@ -3,7 +3,7 @@
 import { ThemeContext } from '@/app/context/themeProvider'
 import { useCartStore } from '@/store/cartStore'
 import { useAuthStore } from '@/store/authStore'
-import { Menu, Moon, ShoppingBag, Sun, User, X } from 'lucide-react'
+import { Menu, Moon, Bookmark, Sun, User, X, LogOut } from 'lucide-react'
 import Link from 'next/link'
 import { useContext, useState } from 'react'
 import Cart from './cartDrawer'
@@ -20,9 +20,9 @@ const navLinks = [
 export function Header() {
 	const { theme, toggleTheme } = useContext(ThemeContext)
 	const items = useCartStore(t=>t.items)
-	const user  = useAuthStore(x=>x.user)
+	const user = useAuthStore(x => x.user)
+	const signOut = useAuthStore(x => x.Logout)
 
-	const [isCartOpen, setIsCartOpen] = useState(false)
 	const [isMenuOpen, setIsMenuOpen] = useState(false)
 
 	return (
@@ -56,38 +56,44 @@ export function Header() {
 								))}
 				</nav>
 				<div className='flex items-center gap-2'>
+					<Cart>
 					<Button
 						variant='ghost'
 						size='icon'
 						className='relative text-white/80 hover:bg-white/10 hover:text-white'
-						onClick={() => setIsCartOpen(true)}
+						aria-label={`Saved cars (${items.length})`}
 					>
-						<ShoppingBag />
+						<Bookmark />
 						{items.length > 0 && (
 							<span className='absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-none bg-white px-1 text-[10px] font-bold text-black'>
 								{items.length}
 							</span>
 						)}
 					</Button>
-					{isCartOpen && <Cart onClose={() => setIsCartOpen(false)} />}
+					</Cart>
 					<Button
 						variant='ghost'
 						size='icon'
 						onClick={toggleTheme}
+						aria-label='Toggle color theme'
 						className='text-white/80 hover:bg-white/10 hover:text-white'
 					>
 						{theme === 'light' ? <Moon /> : <Sun />}
 					</Button>
 
-					<Button variant='ghost' size='icon' className='text-white/80 hover:bg-white/10 hover:text-white' asChild>
-						<Link href='/login' aria-label='Sign in'>
-							<User />
-						</Link>
-					</Button>
+					{user ? (
+						<Button variant='ghost' size='icon' aria-label='Sign out' className='text-white/80 hover:bg-white/10 hover:text-white' onClick={signOut}>
+							<LogOut />
+						</Button>
+					) : (
+						<Button variant='ghost' size='icon' className='text-white/80 hover:bg-white/10 hover:text-white' asChild>
+							<Link href='/login' aria-label='Sign in'><User /></Link>
+						</Button>
+					)}
 
 					<Button className='hidden lg:inline-flex h-11 px-6 bg-white text-black hover:bg-white/90' asChild>
 						<Link href='/contact'>
-							Book a call
+							Contact
 						</Link>
 					</Button>
 					<Button
@@ -131,7 +137,7 @@ export function Header() {
 
 						<Button className='mt-4 h-12 w-full bg-white text-black hover:bg-white/90' asChild>
 							<Link href='/contact' onClick={() => setIsMenuOpen(false)}>
-								Book a call
+								Contact
 							</Link>
 						</Button>
 					</div>
