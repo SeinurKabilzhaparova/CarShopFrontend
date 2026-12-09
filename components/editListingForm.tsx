@@ -12,6 +12,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { EditListingSchema, FieldErrors, ParseZodErrors } from '@/lib/schemas'
 import { useAuthStore } from '@/store/authStore'
+import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import z from 'zod'
@@ -47,6 +48,7 @@ async function getListing(id: string): Promise<ApiListing> {
 
 export default function EditListingForm({ listingId }: { listingId: string }) {
 	const router = useRouter()
+	const queries = useQueryClient()
 	const token = useAuthStore(x => x.token)
 
 	const [listing, setListing] = useState<ApiListing | null>(null)
@@ -113,6 +115,11 @@ export default function EditListingForm({ listingId }: { listingId: string }) {
 
 			if (!response.ok) throw new Error('Failed to update listing')
 
+			await Promise.all([
+				queries.invalidateQueries({ queryKey: ['listings'] }),
+				queries.invalidateQueries({ queryKey: ['same-model'] }),
+				queries.invalidateQueries({ queryKey: ['car', listingId] })
+			])
 			router.push('/seller/dashboard')
 		} catch {
 			setError('Failed to update listing')

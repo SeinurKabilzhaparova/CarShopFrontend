@@ -44,9 +44,25 @@ export default function InventoryFilters({ brands, models }: { brands: string[];
 	const fuel = search.get('fuelType') || 'All'
 	const transmission = search.get('transmission') || 'All'
 	const sort = search.get('sort') || 'default'
+	const currency = search.get('currency')
+	const localeNumber = (value: string) => /^\d+(\.\d+)?$/.test(value) ? Number(value).toLocaleString('en-US') : value
+	const additionalFilters = [
+		['city', 'City'], ['year', 'Year'], ['priceFrom', 'Minimum price'],
+		['priceTo', 'Maximum price'], ['mileageFrom', 'Minimum mileage'], ['mileageTo', 'Maximum mileage']
+	].flatMap(([key, label]) => {
+		const value = search.get(key)
+		if (!value) return []
+		const display = key.startsWith('price') ? [localeNumber(value), currency].filter(Boolean).join(' ')
+			: key.startsWith('mileage') ? `${localeNumber(value)} km` : value
+		return [{ key, label, display }]
+	})
 	const updateParam = (key: string, value: string) => {
 		const params = new URLSearchParams(search.toString())
 		if (key === 'brand') params.delete('model')
+		if (key === 'priceTo' || key === 'priceFrom') {
+			const other = key === 'priceTo' ? 'priceFrom' : 'priceTo'
+			if (value === 'All' && !params.has(other)) params.delete('currency')
+		}
 		if (value === 'All' || value === 'default') params.delete(key)
 		else params.set(key, value)
 		router.push(params.size ? `${pathname}?${params}` : pathname, { scroll: false })
@@ -60,6 +76,10 @@ export default function InventoryFilters({ brands, models }: { brands: string[];
 				<FilterSelect label='Fuel type' all='All fuel types' value={fuel} options={options(FUEL_TYPES, fuel)} onChange={v => updateParam('fuelType', v)} />
 				<FilterSelect label='Transmission' all='All transmissions' value={transmission} options={options(TRANSMISSIONS, transmission)} onChange={v => updateParam('transmission', v)} />
 				<FilterSelect label='Sort by' value={sort} options={SORT_OPTIONS} onChange={v => updateParam('sort', v)} />
+				{additionalFilters.map(filter => <button key={filter.key} type='button' onClick={() => updateParam(filter.key, 'All')}
+					aria-label={`Remove filter: ${filter.label}`} className='max-w-full border border-violet-300 bg-background px-3 py-1.5 text-left text-xs [overflow-wrap:anywhere] dark:border-violet-800'>
+					{filter.label}: {filter.display} <span aria-hidden='true'>×</span>
+				</button>)}
 				{search.size > 0 && <Button type='button' variant='link' onClick={() => router.push(pathname, { scroll: false })}>Clear filters</Button>}
 			</div>
 		</FadeIn>

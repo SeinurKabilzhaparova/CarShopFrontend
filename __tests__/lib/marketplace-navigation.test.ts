@@ -23,3 +23,19 @@ describe('inventory filters', () => {
 			.toBe('priceTo=150000')
 	})
 })
+
+describe('assistant catalogue links', () => {
+	it('carries all supported criteria, canonical currency and source exclusion', async () => {
+		const { inventoryHref } = await import('@/lib/inventory-filters')
+		const query = inventoryHref({
+			brand: 'Škoda', model: 'Octavia', transmission: 'Automatic', priceTo: 400000, currency: 'czk',
+			excludeId: '01234567-89ab-cdef-0123-456789abcdef', sort: 'price-asc', ignored: '/unsafe'
+		})
+		const url = new URL(query, 'https://carshop.example')
+		expect(Object.fromEntries(url.searchParams)).toEqual({
+			brand: 'Škoda', model: 'Octavia', transmission: 'Automatic', priceTo: '400000', currency: 'CZK',
+			excludeId: '01234567-89ab-cdef-0123-456789abcdef', sort: 'price-asc'
+		})
+		expect(inventoryHref({ excludeId: 'not-an-id', currency: 'fake' })).toBe('/inventory')
+	})
+})

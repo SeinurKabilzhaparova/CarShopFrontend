@@ -63,8 +63,8 @@ function ListingToCar(listing: apiListing): Car {
 	}
 }
 
-export async function fetchInventory(search = ''): Promise<Car[]> {
-	const result = await fetch(`${API_URL}/api/listing${search ? `?${search}` : ''}`, { cache: 'no-store' })
+export async function fetchInventory(search = '', signal?: AbortSignal): Promise<Car[]> {
+	const result = await fetch(`${API_URL}/api/listing${search ? `?${search}` : ''}`, { cache: 'no-store', signal })
 	if (!result.ok) throw new Error('Could not load vehicle listings.')
 	const data: apiListing[] = await result.json()
 	return data.filter(d => d.car != null).map(ListingToCar)

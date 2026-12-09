@@ -63,6 +63,7 @@ export default function SellerListings({ token }: { token: string }) {
 			setConfirm(null)
 			await Promise.all([
 				queries.invalidateQueries({ queryKey: ['listings'] }),
+				queries.invalidateQueries({ queryKey: ['same-model'] }),
 				queries.invalidateQueries({ queryKey: ['cars'] }),
 				queries.invalidateQueries({ queryKey: ['car', id] })
 			])

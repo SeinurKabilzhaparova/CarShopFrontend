@@ -40,6 +40,7 @@ function Queue({ token }: { token: string }) {
 			await Promise.all([
 				queryClient.invalidateQueries({ queryKey }),
 				queryClient.invalidateQueries({ queryKey: ['listings'] }),
+				queryClient.invalidateQueries({ queryKey: ['same-model'] }),
 				queryClient.invalidateQueries({ queryKey: ['cars'] })
 			])
 		}

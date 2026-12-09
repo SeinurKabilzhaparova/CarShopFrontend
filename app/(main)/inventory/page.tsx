@@ -15,11 +15,12 @@ function InventoryContent() {
 	const search = inventoryApiSearch(params)
 	const { data, isPending, isError, refetch } = useQuery({
 		queryKey: ['listings', search],
-		queryFn: () => fetchInventory(search)
+		queryFn: ({ signal }) => fetchInventory(search, signal),
+		staleTime: 30_000
 	})
 	const { data: catalogue } = useQuery({
 		queryKey: ['listings', ''],
-		queryFn: () => fetchInventory(),
+		queryFn: ({ signal }) => fetchInventory('', signal),
 		staleTime: 30_000
 	})
 	const brands = [...new Set((catalogue ?? []).map(car => car.brand))].sort((a, b) => a.localeCompare(b))
