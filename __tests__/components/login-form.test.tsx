@@ -57,6 +57,16 @@ describe('Login form', () => {
 			expect(mockPush).toHaveBeenCalledWith('/inventory')
 		})
 	})
+	it('continues a chosen listing after unit login', async () => {
+		const nextPath = '/inventory/test-car?contact=seller'
+		useAuthStore.setState({ Login: vi.fn().mockResolvedValue(undefined) })
+		render(<LoginForm nextPath={nextPath} />)
+		expect(screen.getByRole('link', { name: 'Sign up' })).toHaveAttribute('href', '/signup?next=%2Finventory%2Ftest-car%3Fcontact%3Dseller')
+		fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'test@test.com' } })
+		fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'correct' } })
+		fireEvent.click(screen.getByRole('button', { name: 'Login' }))
+		await waitFor(() => expect(mockPush).toHaveBeenCalledWith(nextPath))
+	})
 	it('does not redirect if Login fails', async () => {
 		const mockLogin = vi.fn().mockRejectedValue(new Error('Login failed'))
 

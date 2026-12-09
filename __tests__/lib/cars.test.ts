@@ -16,13 +16,13 @@ describe ('formatPrice',()=>{
 })
 describe('formatMileage',()=>{
 	it('testA', ()=>{
-		expect(formatMileage(45000)).toBe('45,000 mi')
+		expect(formatMileage(45000)).toBe('45,000 km')
 	})
 	it('testB', ()=>{
-		expect(formatMileage(0)).toBe('0 mi')
+		expect(formatMileage(0)).toBe('0 km')
 	})
 	
 	it('testD', ()=>{
-		expect(formatMileage(1500000)).toBe('1,500,000 mi')
+		expect(formatMileage(1500000)).toBe('1,500,000 km')
 	})
 })

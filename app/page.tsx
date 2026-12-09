@@ -10,7 +10,7 @@ export default function Home() {
   return (
     <div className='flex flex-col'>
       <Header />
-      <HeroSection/>
+      <main><HeroSection /></main>
       {/* <RecomendationSection cars={topCars}/> */}
       <Footer />
       {/* <HeroSection />

@@ -10,7 +10,8 @@ export interface Car {
   featured?: boolean
 
   sellerId: string
-  mileage?: string
+  listingStatus?: number
+  mileage?: string | number
   transmission?: string
   fuelType?: string
 }
@@ -25,5 +26,5 @@ export function formatPrice(price: number, currency = 'USD'): string {
 }
 
 export function formatMileage(mileage: number): string {
-  return new Intl.NumberFormat("en-US").format(mileage) + " mi"
+  return new Intl.NumberFormat("en-US").format(mileage) + " km"
 }

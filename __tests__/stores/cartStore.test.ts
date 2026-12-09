@@ -77,11 +77,11 @@ describe('isInCart', () => {
 	it('returns true if car is in cart', () => {
 		useCartStore.getState().addToCart(testCar)
 
-		expect(useCartStore.getState().isInCart(1)).toBe(true)
+		expect(useCartStore.getState().isInCart('1')).toBe(true)
 	})
 
 	it('returns false if car is not in cart', () => {
-		expect(useCartStore.getState().isInCart(1)).toBe(false)
+		expect(useCartStore.getState().isInCart('1')).toBe(false)
 	})
 })
 

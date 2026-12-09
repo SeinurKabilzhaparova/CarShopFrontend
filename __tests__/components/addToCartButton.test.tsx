@@ -1,53 +1,31 @@
 import AddToCartButton from '@/components/addToCartButton'
 import type { Car } from '@/lib/cars'
 import { useCartStore } from '@/store/cartStore'
-import { act, fireEvent, render, screen } from '@testing-library/react'
-import {userEvent} from '@testing-library/user-event'
-const testCar: Car = {
-	id: '1',
-	name: 'T',
-	brand: 'Tesla',
-	year: 2010,
+import { act, render, screen } from '@testing-library/react'
+import { userEvent } from '@testing-library/user-event'
+
+const vehicle: Car = {
+	id: 'f9080bc9-68c7-4375-8caf-91db22a0308e',
+	name: 'X5',
+	brand: 'BMW',
+	year: 2019,
 	price: 150000,
 	sellerId: '5'
 }
-const testCar2: Car = {
-	id: '2',
-	name: 'D',
-	brand: 'BMW',
-	year: 2000,
-	price: 90000,
-	sellerId: '2'
-}
+
 beforeEach(() => {
-	act(() => {
-		useCartStore.setState({ items: [] })
-	})
+	act(() => useCartStore.setState({ items: [] }))
 })
-describe('test', () => {
-	it('1.render', () => {
-		render(<AddToCartButton car={testCar} />)
-		expect(screen.getByText('Add to Cart')).toBeInTheDocument()
-	})
-	it('changing text', () => {
-		act(() => {
-			useCartStore.setState({ items: [testCar] })
-		})
-		render(<AddToCartButton car={testCar} />)
-		fireEvent.click(screen.getByRole('button'))
-		expect(screen.getByText('Added')).toBeInTheDocument()
-	})
-	it('removes car ',async () => {
-		act(() => {
-			useCartStore.setState({ items: [testCar] })
-		})
+
+describe('Saved car button', () => {
+	it('reactively toggles a vehicle with its original string id', async () => {
 		const user = userEvent.setup()
-
-		render(<AddToCartButton car={testCar} />)
-
-		await user.click(screen.getByRole('button'))
-
-		expect(useCartStore.getState().items).toHaveLength(0)
-		expect(screen.getByRole('button')).toBeInTheDocument()
+		render(<AddToCartButton car={vehicle} />)
+		await user.click(screen.getByRole('button', { name: 'Save car' }))
+		expect(screen.getByRole('button', { name: 'Saved' })).toHaveAttribute('aria-pressed', 'true')
+		expect(useCartStore.getState().items).toEqual([vehicle])
+		await user.click(screen.getByRole('button', { name: 'Saved' }))
+		expect(screen.getByRole('button', { name: 'Save car' })).toHaveAttribute('aria-pressed', 'false')
+		expect(useCartStore.getState().items).toEqual([])
 	})
 })

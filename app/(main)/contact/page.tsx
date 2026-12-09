@@ -9,7 +9,7 @@ export default function ContactUs() {
 				text1={'Contact Us'}
 				text2={'Let’s Find Your Next Car'}
 				text3={
-					'Reach out to our team for assistance with vehicle selection, reservations, and test drives.We’re here to make your car buying experience simple and seamless.'
+					'Contact the CarHub team about the marketplace. To arrange a viewing or test drive, message the seller from the vehicle listing.'
 				}
 			/>
 

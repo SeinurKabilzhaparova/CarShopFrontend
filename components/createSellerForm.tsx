@@ -40,6 +40,7 @@ export default function CreateSellerForm({ token, onCreated }: { token: string; 
 		const payload = dealership
 			? {
 				companyName: data.companyName,
+				kind: 1,
 				companyCity: data.city,
 				companyAddress: data.address,
 				companyPhoneNumber: data.mobilePhone,
@@ -69,7 +70,7 @@ export default function CreateSellerForm({ token, onCreated }: { token: string; 
 					<FieldGroup>
 						<div className='flex flex-col items-center gap-2 text-center'>
 							<h1 className='text-2xl font-bold'>Become a Seller</h1>
-							<FieldDescription>Create your seller profile to list vehicles</FieldDescription>
+							<FieldDescription>Choose a private seller or dealership profile. Your account can still browse cars and message other sellers.</FieldDescription>
 						</div>
 						<Field>
 							<label className='flex items-center gap-2'>

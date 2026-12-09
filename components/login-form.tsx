@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
+import { authDestination, authHref } from '@/lib/auth-navigation'
 import { useAuthStore } from '@/store/authStore'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
@@ -16,8 +17,9 @@ import { useState } from 'react'
 
 export function LoginForm({
 	className,
+	nextPath = '/inventory',
 	...props
-}: React.ComponentProps<'div'>) {
+}: React.ComponentProps<'div'> & { nextPath?: string }) {
 	const [email, setEmail] = useState('')
 	const [password, setPassword] = useState('')
 	const [error, setError] = useState('')
@@ -29,7 +31,7 @@ export function LoginForm({
 		setError('')
 		try {
 			await Login(email, password)
-			router.push('/inventory')
+			router.push(authDestination(nextPath))
 		} catch (error: unknown) {
 			setError(error instanceof Error ? error.message : 'Login failed')
 		}
@@ -44,7 +46,7 @@ export function LoginForm({
 						</Link>
 						<h1 className='text-2xl font-bold'>Welcome back</h1>
 						<FieldDescription>
-							Don&apos;t have an account? <Link href='/signup' className='font-semibold text-foreground hover:underline'>Sign up</Link>
+							Don&apos;t have an account? <Link href={authHref('/signup', nextPath)} className='font-semibold text-foreground hover:underline'>Sign up</Link>
 						</FieldDescription>
 					</div>
 					<Field>
@@ -81,9 +83,6 @@ export function LoginForm({
 					</Field>
 				</FieldGroup>
 			</form>
-			<FieldDescription className='text-center'>
-				By clicking continue, you agree to our <a href='#' className='font-semibold text-foreground hover:underline'>Terms of Service</a> and <a href='#' className='font-semibold text-foreground hover:underline'>Privacy Policy</a>.
-			</FieldDescription>
 		</div>
 	)
 }

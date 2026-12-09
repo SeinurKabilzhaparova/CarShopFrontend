@@ -7,6 +7,8 @@ import {
 	FieldGroup,
 	FieldLabel
 } from '@/components/ui/field'
+import Link from 'next/link'
+import { authHref } from '@/lib/auth-navigation'
 import { API_URL } from '@/lib/api-url'
 import { Input } from '@/components/ui/input'
 import { useAuthStore } from '@/store/authStore'
@@ -32,6 +34,9 @@ export default function CreateNewListing() {
 	const [carPrice, setCarPrice] = useState('')
 	const [carCity, setCarCity] = useState('')
 	const [carDescription, setCarDescription] = useState('')
+	const [mileage, setMileage] = useState('')
+	const [fuelType, setFuelType] = useState('')
+	const [transmission, setTransmission] = useState('')
 
 	const router = useRouter()
 	const token = useAuthStore(x => x.token)
@@ -89,7 +94,10 @@ export default function CreateNewListing() {
 					year: Number(carYear),
 					price: Number(carPrice),
 					vin: carVin.trim().toUpperCase(),
-					currency: currency.trim().toUpperCase()
+					currency: currency.trim().toUpperCase(),
+					mileage: mileage === '' ? undefined : Number(mileage),
+					fuelType: fuelType || undefined,
+					transmission: transmission || undefined
 				})
 			})
 			if (!carResponse.ok) {
@@ -124,6 +132,8 @@ export default function CreateNewListing() {
 			setLoading(false)
 		}
 	}
+	if (!token) return <section className='mx-auto max-w-xl px-6 py-16'><h1 className='text-2xl font-bold'>Sign in to list a car</h1><Button asChild className='mt-4'><Link href={authHref('/login', '/seller/dashboard')}>Sign in</Link></Button></section>
+
 	return (
 		<section className='px-6 py-16 md:px-12 md:py-24'>
 			<div className='mx-auto max-w-2xl border border-border bg-card p-8 shadow-sm md:p-12'>
@@ -187,6 +197,24 @@ export default function CreateNewListing() {
 									onChange={e => setCarPrice(e.target.value)}
 									required
 								/>
+							</Field>
+							<Field>
+								<FieldLabel htmlFor='mileage'>Mileage (km)</FieldLabel>
+								<Input id='mileage' type='number' min='0' step='1' value={mileage} onChange={e => setMileage(e.target.value)} />
+							</Field>
+							<Field>
+								<FieldLabel htmlFor='fuelType'>Fuel type</FieldLabel>
+								<select id='fuelType' value={fuelType} onChange={e => setFuelType(e.target.value)} className='h-10 border border-input bg-background px-3 text-sm'>
+									<option value=''>Not specified</option>
+									{['Petrol', 'Diesel', 'Electric', 'Hybrid', 'LPG', 'CNG', 'Hydrogen'].map(value => <option key={value}>{value}</option>)}
+								</select>
+							</Field>
+							<Field>
+								<FieldLabel htmlFor='transmission'>Transmission</FieldLabel>
+								<select id='transmission' value={transmission} onChange={e => setTransmission(e.target.value)} className='h-10 border border-input bg-background px-3 text-sm'>
+									<option value=''>Not specified</option>
+									{['Automatic', 'Manual'].map(value => <option key={value}>{value}</option>)}
+								</select>
 							</Field>
 						</div>
 

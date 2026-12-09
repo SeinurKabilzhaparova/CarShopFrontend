@@ -10,6 +10,7 @@ export interface Seller {
 	companyPhoneNumber: string
 	companyEmail: string
 	isVerified: boolean
+	kind?: 0 | 1
 }
 export default function SellerInfoHeader({ seller }: { seller: Seller }) {
 	return (
@@ -17,7 +18,7 @@ export default function SellerInfoHeader({ seller }: { seller: Seller }) {
 			<div className='mx-auto flex max-w-7xl flex-col gap-6 md:flex-row md:items-end md:justify-between'>
 				<div>
 					<p className='text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground'>
-						Seller Dashboard
+						Seller Dashboard · {seller.kind === 1 ? 'Dealership' : 'Private seller'}
 					</p>
 					<h1 className='mt-2 text-3xl font-bold uppercase tracking-tight md:text-4xl'>{seller.companyName}</h1>
 					<p className='mt-3 text-sm text-muted-foreground'>

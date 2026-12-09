@@ -1,7 +1,8 @@
 'use client'
 
-import { motion, useReducedMotion } from 'motion/react'
+import { motion } from 'motion/react'
 import { ReactNode } from 'react'
+import { cn } from '@/lib/utils'
 
 interface FadeInProps {
 	children: ReactNode
@@ -22,11 +23,7 @@ export default function FadeIn({
 	amount = 0.2,
 	distance = 40
 }: FadeInProps) {
-	const shouldReduceMotion = useReducedMotion()
-
-	if (shouldReduceMotion) {
-		return <div className={className}>{children}</div>
-	}
+	const motionClassName = cn('motion-reduce:!transform-none motion-reduce:!opacity-100', className)
 
 	const variants = {
 		initial: { opacity: 0, y: distance },
@@ -36,7 +33,7 @@ export default function FadeIn({
 	if (trigger === 'mount') {
 		return (
 			<motion.div
-				className={className}
+				className={motionClassName}
 				initial='initial'
 				animate='animate'
 				variants={variants}
@@ -49,7 +46,7 @@ export default function FadeIn({
 
 	return (
 		<motion.div
-			className={className}
+			className={motionClassName}
 			initial='initial'
 			whileInView='animate'
 			variants={variants}
